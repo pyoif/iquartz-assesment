@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { ProductsPage } from './pages/ProductsPage'
 
 const queryClient = new QueryClient()
 
@@ -22,15 +23,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
-          <Route
-            path="/"
-            element={
-              <Placeholder
-                title="Products"
-                description="Product list placeholder."
-              />
-            }
-          />
+          <Route path="/" element={<ProductsPage />} />
           <Route
             path="/orders/new"
             element={
