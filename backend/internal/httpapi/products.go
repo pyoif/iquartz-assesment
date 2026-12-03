@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -220,7 +221,13 @@ func parseProductQuery(r *http.Request) (store.ProductQuery, []string) {
 	}
 
 	lowStock := values.Get("low_stock")
-	query.LowStock = lowStock == "1" || strings.EqualFold(lowStock, "true")
+	if lowStock != "" {
+		if lowStock == "1" {
+			query.LowStock = true
+		} else {
+			details = append(details, "low_stock must be 1")
+		}
+	}
 
 	return query, details
 }
@@ -236,6 +243,9 @@ func parsePrice(number json.Number) (int64, string) {
 	}
 	if price < 0 {
 		return 0, "price must be 0 or greater"
+	}
+	if price > math.MaxInt32 {
+		return 0, "price too large"
 	}
 	return price, ""
 }

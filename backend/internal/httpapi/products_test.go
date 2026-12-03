@@ -175,6 +175,22 @@ func TestListProductsPaginationEdges(t *testing.T) {
 	}
 }
 
+func TestListProductsInvalidLowStock(t *testing.T) {
+	handler := testutil.NewAPI(t)
+
+	rec := send(t, handler, http.MethodGet, "/api/products?low_stock=2", nil)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	}
+	got := decodeBody[errorPayload](t, rec)
+	if got.Error.Code != "VALIDATION" {
+		t.Fatalf("code = %q, want VALIDATION", got.Error.Code)
+	}
+	if len(got.Error.Details) == 0 {
+		t.Fatalf("details = %v, want at least one message", got.Error.Details)
+	}
+}
+
 func TestCreateProductOk(t *testing.T) {
 	handler := testutil.NewAPI(t)
 
@@ -225,6 +241,7 @@ func TestCreateProductValidation(t *testing.T) {
 		{name: "blank name", body: `{"sku":"NEW-003","name":"   ","price":1000}`},
 		{name: "negative price", body: `{"sku":"NEW-004","name":"Produk","price":-1}`},
 		{name: "float price", body: `{"sku":"NEW-005","name":"Produk","price":1.5}`},
+		{name: "price above int4", body: `{"sku":"NEW-007","name":"Produk","price":3000000000}`},
 		{name: "missing price", body: `{"sku":"NEW-006","name":"Produk"}`},
 		{name: "malformed json", body: `{"sku":`},
 	}
