@@ -45,12 +45,12 @@ CROSS JOIN (VALUES
 INSERT INTO stock_movements (product_id, type, qty, note, created_at)
 SELECT p.id, movement.type, movement.qty, movement.note, movement.created_at
 FROM (VALUES
-    ('IDM-001', 'out', 10, 'Order for Warung Bu Sri', now() - INTERVAL '3 hours'),
-    ('AQA-600', 'out', 24, 'Order for Warung Bu Sri', now() - INTERVAL '3 hours'),
-    ('BRS-005', 'out', 2, 'Order for Toko Pak Budi', now() - INTERVAL '2 days'),
-    ('THB-350', 'out', 12, 'Order for Toko Pak Budi', now() - INTERVAL '2 days'),
-    ('BRS-005', 'in', 2, 'Order cancelled, stock restored', now() - INTERVAL '1 day'),
-    ('THB-350', 'in', 12, 'Order cancelled, stock restored', now() - INTERVAL '1 day')
+    ('IDM-001', 'out', 10, 'Damage write-off', now() - INTERVAL '3 hours'),
+    ('AQA-600', 'out', 24, 'Damage write-off', now() - INTERVAL '3 hours'),
+    ('BRS-005', 'out', 2, 'Damage write-off', now() - INTERVAL '2 days'),
+    ('THB-350', 'out', 12, 'Damage write-off', now() - INTERVAL '2 days'),
+    ('BRS-005', 'in', 2, 'Stock count correction', now() - INTERVAL '1 day'),
+    ('THB-350', 'in', 12, 'Stock count correction', now() - INTERVAL '1 day')
 ) AS movement(sku, type, qty, note, created_at)
 JOIN products p ON p.sku = movement.sku;
 

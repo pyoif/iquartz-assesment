@@ -429,6 +429,65 @@ func TestIdempotencyReplayAfterCancel(t *testing.T) {
 	}
 }
 
+func TestIdempotencyKeyReusableAfterInvalidAttempt(t *testing.T) {
+	handler, pool := testutil.NewAPIWithPool(t)
+
+	const key = "invalid-then-valid-key"
+	ordersBefore := countRows(t, pool, "SELECT count(*) FROM sales_orders")
+	itemsBefore := countRows(t, pool, "SELECT count(*) FROM sales_order_items")
+	movementsBefore := countRows(t, pool, "SELECT count(*) FROM stock_movements")
+	stockBefore := countRows(t, pool, "SELECT COALESCE(SUM(stock), 0) FROM products")
+
+	rec := sendWithKey(t, handler, http.MethodPost, "/api/orders", key, map[string]any{
+		"customer": "Warung Test",
+		"items":    []map[string]any{{"sku": "NOPE-999", "qty": 1}},
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid attempt status = %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	}
+	got := decodeBody[stockErrorPayload](t, rec)
+	if got.Error.Code != "VALIDATION" {
+		t.Fatalf("invalid attempt code = %q, want VALIDATION", got.Error.Code)
+	}
+
+	if orders := countRows(t, pool, "SELECT count(*) FROM sales_orders"); orders != ordersBefore {
+		t.Fatalf("orders after invalid attempt = %d, want unchanged %d", orders, ordersBefore)
+	}
+	if items := countRows(t, pool, "SELECT count(*) FROM sales_order_items"); items != itemsBefore {
+		t.Fatalf("items after invalid attempt = %d, want unchanged %d", items, itemsBefore)
+	}
+	if movements := countRows(t, pool, "SELECT count(*) FROM stock_movements"); movements != movementsBefore {
+		t.Fatalf("movements after invalid attempt = %d, want unchanged %d", movements, movementsBefore)
+	}
+	if stock := countRows(t, pool, "SELECT COALESCE(SUM(stock), 0) FROM products"); stock != stockBefore {
+		t.Fatalf("total stock after invalid attempt = %d, want unchanged %d", stock, stockBefore)
+	}
+	if keyed := countRows(t, pool, "SELECT count(*) FROM sales_orders WHERE idempotency_key = $1", key); keyed != 0 {
+		t.Fatalf("orders holding the key after invalid attempt = %d, want 0", keyed)
+	}
+
+	rec = sendWithKey(t, handler, http.MethodPost, "/api/orders", key, map[string]any{
+		"customer": "Warung Test",
+		"items":    []map[string]any{{"sku": "IDM-001", "qty": 2}},
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("valid attempt status = %d, want %d: %s", rec.Code, http.StatusCreated, rec.Body.String())
+	}
+	order := decodeBody[dataPayload[orderPayload]](t, rec).Data
+	if order.ID <= 0 {
+		t.Fatalf("created id = %d, want positive", order.ID)
+	}
+	if orders := countRows(t, pool, "SELECT count(*) FROM sales_orders"); orders != ordersBefore+1 {
+		t.Fatalf("orders after valid attempt = %d, want %d", orders, ordersBefore+1)
+	}
+	if items := countRows(t, pool, "SELECT count(*) FROM sales_order_items"); items != itemsBefore+1 {
+		t.Fatalf("items after valid attempt = %d, want %d", items, itemsBefore+1)
+	}
+	if stock := readStock(t, pool, "IDM-001"); stock != 238 {
+		t.Fatalf("IDM-001 stock = %d, want 238", stock)
+	}
+}
+
 func TestDeleteProductWithOrderButNoMovements409(t *testing.T) {
 	handler, pool := testutil.NewAPIWithPool(t)
 	ctx := context.Background()
