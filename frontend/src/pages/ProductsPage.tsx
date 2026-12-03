@@ -146,6 +146,7 @@ export function ProductsPage() {
   const [page, setPage] = useState(1)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [adjustProduct, setAdjustProduct] = useState<Product | null>(null)
+  const [pendingDeletes, setPendingDeletes] = useState<Set<number>>(new Set())
 
   // Wait for typing to pause so the list does not refetch on every keypress.
   const debouncedSearch = useDebounce(search, 300)
@@ -170,6 +171,9 @@ export function ProductsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: deleteProduct,
+    onMutate: (id) => {
+      setPendingDeletes((current) => new Set(current).add(id))
+    },
     onSuccess: () => {
       setNotice({ tone: 'success', text: 'Product deleted.' })
       if ((productsQuery.data?.data.length ?? 0) === 1 && page > 1) {
@@ -189,11 +193,14 @@ export function ProductsPage() {
 
       setNotice({ tone: 'error', text: 'Could not delete the product.' })
     },
+    onSettled: (_data, _error, id) => {
+      setPendingDeletes((current) => {
+        const next = new Set(current)
+        next.delete(id)
+        return next
+      })
+    },
   })
-
-  const deletingId = deleteMutation.isPending
-    ? deleteMutation.variables
-    : undefined
 
   function handleDelete(product: Product) {
     const confirmed = window.confirm(
@@ -349,7 +356,7 @@ export function ProductsPage() {
                         <button
                           type="button"
                           className="button button-small"
-                          disabled={deletingId === product.id}
+                          disabled={pendingDeletes.has(product.id)}
                           onClick={() => setAdjustProduct(product)}
                         >
                           Adjust stock
@@ -357,7 +364,7 @@ export function ProductsPage() {
                         <button
                           type="button"
                           className="button button-small button-danger"
-                          disabled={deletingId === product.id}
+                          disabled={pendingDeletes.has(product.id)}
                           onClick={() => handleDelete(product)}
                         >
                           Delete

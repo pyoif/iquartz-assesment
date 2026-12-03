@@ -27,6 +27,44 @@ export function AdjustStockModal({ product, onClose }: AdjustStockModalProps) {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         onClose()
+        return
+      }
+      if (event.key !== 'Tab') {
+        return
+      }
+
+      const dialog = dialogRef.current
+      if (!dialog) {
+        return
+      }
+
+      const focusable = dialog.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]',
+      )
+      if (focusable.length === 0) {
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const activeElement = document.activeElement
+      // A focused button that disables drops focus to body, so pull it back in.
+      if (
+        !(activeElement instanceof HTMLElement) ||
+        !dialog.contains(activeElement)
+      ) {
+        event.preventDefault()
+        const target = event.shiftKey ? last : first
+        target.focus()
+        return
+      }
+
+      if (event.shiftKey && activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && activeElement === last) {
+        event.preventDefault()
+        first.focus()
       }
     }
 
@@ -78,28 +116,6 @@ export function AdjustStockModal({ product, onClose }: AdjustStockModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="adjust-stock-title"
-        onKeyDown={(event) => {
-          if (event.key !== 'Tab') {
-            return
-          }
-
-          const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]',
-          )
-          if (!focusable || focusable.length === 0) {
-            return
-          }
-
-          const first = focusable[0]
-          const last = focusable[focusable.length - 1]
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault()
-            last.focus()
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault()
-            first.focus()
-          }
-        }}
       >
         <h2 id="adjust-stock-title">Adjust stock for {product.sku}</h2>
         <p className="modal-subtitle">
