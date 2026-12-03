@@ -58,8 +58,8 @@ func TestMigrationsApplyTwice(t *testing.T) {
 	}
 
 	firstApplied := appliedCount(t, ctx, pool)
-	if firstApplied != 2 {
-		t.Fatalf("applied migrations after first run = %d, want 2", firstApplied)
+	if firstApplied != 3 {
+		t.Fatalf("applied migrations after first run = %d, want 3", firstApplied)
 	}
 	var firstAppliedAt time.Time
 	if err := pool.QueryRow(ctx, "SELECT max(applied_at) FROM schema_migrations").Scan(&firstAppliedAt); err != nil {

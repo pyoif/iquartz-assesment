@@ -29,6 +29,8 @@ func New(pool *pgxpool.Pool) http.Handler {
 	mux.HandleFunc("POST /api/products", a.createProduct)
 	mux.HandleFunc("PUT /api/products/{id}", a.updateProduct)
 	mux.HandleFunc("DELETE /api/products/{id}", a.deleteProduct)
+	mux.HandleFunc("POST /api/products/{id}/stock", a.adjustStock)
+	mux.HandleFunc("GET /api/products/{id}/movements", a.listMovements)
 	mux.HandleFunc("GET /api/summary", a.summary)
 	return mux
 }
