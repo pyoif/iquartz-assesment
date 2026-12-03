@@ -153,6 +153,7 @@ export function ProductsPage() {
   const summaryQuery = useQuery({
     queryKey: ['summary'],
     queryFn: fetchSummary,
+    retry: false,
   })
 
   const productsQuery = useQuery({
@@ -164,6 +165,7 @@ export function ProductsPage() {
         page,
         limit: PAGE_LIMIT,
       }),
+    retry: false,
   })
 
   const deleteMutation = useMutation({
@@ -188,6 +190,10 @@ export function ProductsPage() {
       setNotice({ tone: 'error', text: 'Could not delete the product.' })
     },
   })
+
+  const deletingId = deleteMutation.isPending
+    ? deleteMutation.variables
+    : undefined
 
   function handleDelete(product: Product) {
     const confirmed = window.confirm(
@@ -343,6 +349,7 @@ export function ProductsPage() {
                         <button
                           type="button"
                           className="button button-small"
+                          disabled={deletingId === product.id}
                           onClick={() => setAdjustProduct(product)}
                         >
                           Adjust stock
@@ -350,7 +357,7 @@ export function ProductsPage() {
                         <button
                           type="button"
                           className="button button-small button-danger"
-                          disabled={deleteMutation.isPending}
+                          disabled={deletingId === product.id}
                           onClick={() => handleDelete(product)}
                         >
                           Delete

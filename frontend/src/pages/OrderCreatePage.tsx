@@ -38,6 +38,7 @@ export function OrderCreatePage() {
     queryKey: ['products', 'order-picker'],
     queryFn: () =>
       fetchProducts({ search: '', filter: 'all', page: 1, limit: 100 }),
+    retry: false,
   })
 
   const mutation = useMutation({
@@ -80,6 +81,7 @@ export function OrderCreatePage() {
   }
 
   function removeRow(id: number) {
+    setStockError(null)
     setRows((current) => current.filter((row) => row.id !== id))
   }
 

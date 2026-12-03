@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { adjustStock, type StockAdjustment } from '../api/products'
 import type { Product } from '../api/types'
 import { errorDetails, isApiError } from '../lib/errors'
@@ -11,11 +11,28 @@ type AdjustStockModalProps = {
 
 export function AdjustStockModal({ product, onClose }: AdjustStockModalProps) {
   const queryClient = useQueryClient()
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const qtyInputRef = useRef<HTMLInputElement>(null)
   const [type, setType] = useState<StockAdjustment['type']>('in')
   const [qty, setQty] = useState('')
   const [note, setNote] = useState('')
   const [details, setDetails] = useState<string[]>([])
   const [stockError, setStockError] = useState<string | null>(null)
+
+  useEffect(() => {
+    qtyInputRef.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
 
   const mutation = useMutation({
     mutationFn: (input: StockAdjustment) => adjustStock(product.id, input),
@@ -57,12 +74,30 @@ export function AdjustStockModal({ product, onClose }: AdjustStockModalProps) {
     <div className="modal-backdrop">
       <div
         className="modal"
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="adjust-stock-title"
         onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            onClose()
+          if (event.key !== 'Tab') {
+            return
+          }
+
+          const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]',
+          )
+          if (!focusable || focusable.length === 0) {
+            return
+          }
+
+          const first = focusable[0]
+          const last = focusable[focusable.length - 1]
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault()
+            last.focus()
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault()
+            first.focus()
           }
         }}
       >
@@ -89,11 +124,11 @@ export function AdjustStockModal({ product, onClose }: AdjustStockModalProps) {
               <label htmlFor="adjust-qty">Quantity</label>
               <input
                 id="adjust-qty"
+                ref={qtyInputRef}
                 type="number"
                 min="1"
                 step="1"
                 value={qty}
-                autoFocus
                 onChange={(event) => setQty(event.target.value)}
               />
             </div>
