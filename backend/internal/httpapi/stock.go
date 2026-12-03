@@ -61,6 +61,10 @@ func (a *api) adjustStock(w http.ResponseWriter, r *http.Request) {
 			})
 		case errors.Is(err, store.ErrNotFound):
 			respond.Error(w, http.StatusNotFound, "NOT_FOUND", map[string]any{"message": "product not found"})
+		case errors.Is(err, store.ErrQtyTooLarge):
+			respond.Error(w, http.StatusBadRequest, "VALIDATION", map[string]any{
+				"details": []string{"qty too large"},
+			})
 		default:
 			log.Printf("stock api: %v", err)
 			respond.Error(w, http.StatusInternalServerError, "INTERNAL", map[string]any{"message": "internal server error"})

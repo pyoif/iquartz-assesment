@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"testing"
 	"time"
@@ -247,11 +248,53 @@ func TestStockAdjustMissingProduct404(t *testing.T) {
 	}
 }
 
+func TestStockAdjustInOverflow(t *testing.T) {
+	handler, pool := testutil.NewAPIWithPool(t)
+	ctx := context.Background()
+
+	var stockBefore, movementsBefore int64
+	if err := pool.QueryRow(ctx, "SELECT stock FROM products WHERE id = 1").Scan(&stockBefore); err != nil {
+		t.Fatalf("read stock before: %v", err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM stock_movements WHERE product_id = 1").Scan(&movementsBefore); err != nil {
+		t.Fatalf("count movements before: %v", err)
+	}
+
+	rec := send(t, handler, http.MethodPost, "/api/products/1/stock", map[string]any{
+		"type": "in",
+		"qty":  math.MaxInt32,
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	}
+	got := decodeBody[stockErrorPayload](t, rec)
+	if got.Error.Code != "VALIDATION" {
+		t.Fatalf("code = %q, want VALIDATION", got.Error.Code)
+	}
+	if len(got.Error.Details) != 1 || got.Error.Details[0] != "qty too large" {
+		t.Fatalf("details = %v, want [qty too large]", got.Error.Details)
+	}
+
+	var stockAfter, movementsAfter int64
+	if err := pool.QueryRow(ctx, "SELECT stock FROM products WHERE id = 1").Scan(&stockAfter); err != nil {
+		t.Fatalf("read stock after: %v", err)
+	}
+	if stockAfter != stockBefore {
+		t.Fatalf("db stock = %d after overflow, want unchanged %d", stockAfter, stockBefore)
+	}
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM stock_movements WHERE product_id = 1").Scan(&movementsAfter); err != nil {
+		t.Fatalf("count movements after: %v", err)
+	}
+	if movementsAfter != movementsBefore {
+		t.Fatalf("movement count = %d after overflow, want unchanged %d", movementsAfter, movementsBefore)
+	}
+}
+
 func TestMovementsNewestFirst(t *testing.T) {
 	handler, pool := testutil.NewAPIWithPool(t)
 	ctx := context.Background()
 
-	const tiedAt = "2030-01-01T00:00:00Z"
+	tiedAt := time.Now().Add(-2 * time.Hour)
 	var firstID, secondID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO stock_movements (product_id, type, qty, note, created_at)

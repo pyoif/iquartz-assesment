@@ -24,6 +24,8 @@ type StockAdjustment struct {
 	Note *string
 }
 
+var ErrQtyTooLarge = errors.New("qty too large")
+
 type InsufficientStockError struct {
 	SKU       string
 	Available int64
@@ -51,8 +53,9 @@ func (s *Store) AdjustStock(ctx context.Context, id int64, input StockAdjustment
 			`UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1`+returning,
 			input.Qty, id))
 	case "in":
+		// The upper bound keeps stock + qty from overflowing the int4 column.
 		product, err = scanProduct(tx.QueryRow(ctx,
-			`UPDATE products SET stock = stock + $1 WHERE id = $2`+returning,
+			`UPDATE products SET stock = stock + $1 WHERE id = $2 AND stock + $1::bigint <= 2147483647`+returning,
 			input.Qty, id))
 	default:
 		return Product{}, fmt.Errorf("adjust stock: unsupported type %q", input.Type)
@@ -64,7 +67,14 @@ func (s *Store) AdjustStock(ctx context.Context, id int64, input StockAdjustment
 		if input.Type == "out" {
 			return Product{}, stockShortfall(ctx, tx, id)
 		}
-		return Product{}, ErrNotFound
+		missing, diagErr := productMissing(ctx, tx, id)
+		if diagErr != nil {
+			return Product{}, diagErr
+		}
+		if missing {
+			return Product{}, ErrNotFound
+		}
+		return Product{}, ErrQtyTooLarge
 	}
 
 	var movedAt time.Time
@@ -96,42 +106,67 @@ func stockShortfall(ctx context.Context, tx pgx.Tx, id int64) error {
 	return &InsufficientStockError{SKU: sku, Available: available}
 }
 
-func (s *Store) ListMovements(ctx context.Context, productID int64) ([]Movement, error) {
+func productMissing(ctx context.Context, tx pgx.Tx, id int64) (bool, error) {
 	var exists bool
-	if err := s.pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM products WHERE id = $1)", productID).Scan(&exists); err != nil {
-		return nil, fmt.Errorf("check product: %w", err)
+	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM products WHERE id = $1)", id).Scan(&exists); err != nil {
+		return false, fmt.Errorf("check product after failed update: %w", err)
 	}
-	if !exists {
-		return nil, ErrNotFound
-	}
+	return !exists, nil
+}
 
+func (s *Store) ListMovements(ctx context.Context, productID int64) ([]Movement, error) {
+	// One statement keeps a concurrent delete from turning a missing product into an empty list.
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, product_id, type, qty, note, created_at
-		FROM stock_movements
-		WHERE product_id = $1
-		ORDER BY created_at DESC, id DESC`, productID)
+		SELECT p.id, m.id, m.type, m.qty, m.note, m.created_at
+		FROM products p
+		LEFT JOIN LATERAL (
+			SELECT id, type, qty, note, created_at
+			FROM stock_movements
+			WHERE product_id = p.id
+			ORDER BY created_at DESC, id DESC
+		) m ON TRUE
+		WHERE p.id = $1
+		ORDER BY m.created_at DESC NULLS LAST, m.id DESC NULLS LAST`, productID)
 	if err != nil {
 		return nil, fmt.Errorf("list movements: %w", err)
 	}
 	defer rows.Close()
 
 	movements := make([]Movement, 0)
+	found := false
 	for rows.Next() {
+		found = true
 		var movement Movement
+		var id *int64
+		var movementType *string
+		var qty *int64
+		var note *string
+		var createdAt *time.Time
 		if err := rows.Scan(
-			&movement.ID,
 			&movement.ProductID,
-			&movement.Type,
-			&movement.Qty,
-			&movement.Note,
-			&movement.CreatedAt,
+			&id,
+			&movementType,
+			&qty,
+			&note,
+			&createdAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan movement: %w", err)
 		}
+		if id == nil {
+			continue
+		}
+		movement.ID = *id
+		movement.Type = *movementType
+		movement.Qty = *qty
+		movement.Note = note
+		movement.CreatedAt = *createdAt
 		movements = append(movements, movement)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("list movements: %w", err)
+	}
+	if !found {
+		return nil, ErrNotFound
 	}
 	return movements, nil
 }
