@@ -113,6 +113,11 @@ func TestConcurrentOrdersAndAdjustsNeverNegative(t *testing.T) {
 		}
 	}
 
+	// Both counters must be non-zero so a guard that rejects everything cannot pass vacuously.
+	if orders == 0 || adjusts == 0 {
+		t.Fatalf("no successful writes; guard rejected everything (orders=%d, adjusts=%d)", orders, adjusts)
+	}
+
 	stock := readStock(t, pool, "RACE-001")
 	if stock < 0 {
 		t.Fatalf("final stock = %d, want non-negative", stock)
