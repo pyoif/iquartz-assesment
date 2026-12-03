@@ -9,6 +9,7 @@ import {
   type ProductFilter,
 } from '../api/products'
 import type { Product } from '../api/types'
+import { AdjustStockModal } from '../components/AdjustStockModal'
 import { SummaryCards } from '../components/SummaryCards'
 import { Badge, EmptyState, ErrorState, LoadingState } from '../components/States'
 import { useDebounce } from '../hooks/useDebounce'
@@ -144,6 +145,7 @@ export function ProductsPage() {
   const [filter, setFilter] = useState<ProductFilter>('all')
   const [page, setPage] = useState(1)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [adjustProduct, setAdjustProduct] = useState<Product | null>(null)
 
   // Wait for typing to pause so the list does not refetch on every keypress.
   const debouncedSearch = useDebounce(search, 300)
@@ -340,6 +342,13 @@ export function ProductsPage() {
                       <div className="row-actions">
                         <button
                           type="button"
+                          className="button button-small"
+                          onClick={() => setAdjustProduct(product)}
+                        >
+                          Adjust stock
+                        </button>
+                        <button
+                          type="button"
                           className="button button-small button-danger"
                           disabled={deleteMutation.isPending}
                           onClick={() => handleDelete(product)}
@@ -379,6 +388,13 @@ export function ProductsPage() {
           </div>
         ) : null}
       </section>
+
+      {adjustProduct ? (
+        <AdjustStockModal
+          product={adjustProduct}
+          onClose={() => setAdjustProduct(null)}
+        />
+      ) : null}
     </main>
   )
 }

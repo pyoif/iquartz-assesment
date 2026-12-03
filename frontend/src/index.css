@@ -404,3 +404,106 @@ tbody tr:hover {
   background: var(--color-danger-bg);
   color: #7f1d1d;
 }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.modal {
+  width: min(28rem, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: var(--space-3);
+  background: #ffffff;
+}
+
+.modal-subtitle {
+  color: var(--color-muted);
+}
+
+.modal-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.form-error {
+  margin: var(--space-1) 0 0;
+  color: var(--color-danger);
+  font-size: 0.9rem;
+}
+
+.hint {
+  color: var(--color-muted);
+}
+
+.customer-field {
+  max-width: 24rem;
+  margin-bottom: var(--space-2);
+}
+
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.item-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+}
+
+.item-row-error {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+.item-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+}
+
+.order-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.order-total {
+  margin: var(--space-2) 0 0;
+  font-size: 1.15rem;
+  text-align: right;
+}
+
