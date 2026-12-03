@@ -32,6 +32,9 @@ func New(pool *pgxpool.Pool) http.Handler {
 	mux.HandleFunc("POST /api/products/{id}/stock", a.adjustStock)
 	mux.HandleFunc("GET /api/products/{id}/movements", a.listMovements)
 	mux.HandleFunc("GET /api/summary", a.summary)
+	mux.HandleFunc("POST /api/orders", a.createOrder)
+	mux.HandleFunc("GET /api/orders/{id}", a.getOrder)
+	mux.HandleFunc("POST /api/orders/{id}/cancel", a.cancelOrder)
 	return mux
 }
 
@@ -267,7 +270,7 @@ func writeStoreError(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrDuplicateSKU):
 		respond.Error(w, http.StatusConflict, "DUPLICATE_SKU", map[string]any{"message": "sku already exists"})
 	case errors.Is(err, store.ErrHasHistory):
-		respond.Error(w, http.StatusConflict, "PRODUCT_HAS_HISTORY", map[string]any{"message": "product has stock movement history"})
+		respond.Error(w, http.StatusConflict, "PRODUCT_HAS_HISTORY", map[string]any{"message": "product has history"})
 	default:
 		log.Printf("products api: %v", err)
 		respond.Error(w, http.StatusInternalServerError, "INTERNAL", map[string]any{"message": "internal server error"})

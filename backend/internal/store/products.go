@@ -171,6 +171,11 @@ func (s *Store) DeleteProduct(ctx context.Context, id int64) error {
 	}
 
 	if _, err := tx.Exec(ctx, "DELETE FROM products WHERE id = $1", id); err != nil {
+		// Order items reference products by sku, so an order is history even without a movement.
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return ErrHasHistory
+		}
 		return fmt.Errorf("delete product: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
